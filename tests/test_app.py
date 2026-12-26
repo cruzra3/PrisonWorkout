@@ -41,8 +41,9 @@ def click(at, key):
 
 def current_reps(at):
     """Devuelve el número de repeticiones del turno (la celda grande, por ejemplo "## 4")."""
-    values = [m.value for m in at.markdown if m.value.startswith("## ") and m.value[3:].isdigit()]
-    return int(values[0][3:])
+    # El texto tiene la forma "## 4 reps"; tomamos solo el número.
+    values = [m.value for m in at.markdown if m.value.startswith("## ") and m.value.endswith(" reps")]
+    return int(values[0][3:-len(" reps")])
 
 
 def counter_text(at):
@@ -115,14 +116,14 @@ class FactorTests(unittest.TestCase):
         at = click(start_app(), "btn_next")
         self.assertEqual(at.number_input(key="factor").value, 1)
         reps = current_reps(at)
-        self.assertEqual(at.metric[0].value, str(reps))
+        self.assertEqual(at.metric[0].value, f"{reps} reps")
 
     def test_total_is_repetitions_times_factor(self):
         # Ejemplo pedido: factor 2 con 4 repeticiones da un total de 8.
         at = click(start_app(), "btn_next")
         at.number_input(key="factor").set_value(2).run()
         reps = current_reps(at)
-        self.assertEqual(at.metric[0].value, str(reps * 2))
+        self.assertEqual(at.metric[0].value, f"{reps * 2} reps")
         self.assertEqual(at.caption[0].value, f"{reps} repeticiones × factor 2 = {reps * 2}")
 
     def test_factor_is_kept_on_next_turn(self):
@@ -132,7 +133,7 @@ class FactorTests(unittest.TestCase):
         click(at, "btn_next")
         self.assertEqual(at.number_input(key="factor").value, 3)
         reps = current_reps(at)
-        self.assertEqual(at.metric[0].value, str(reps * 3))
+        self.assertEqual(at.metric[0].value, f"{reps * 3} reps")
 
     def test_factor_limits_are_enforced(self):
         # El spinner tiene límites: el valor no puede salir de 1 a 10.

@@ -87,10 +87,11 @@ def show_turn(turn):
         # Fila: repeticiones, la X y el campo Factor a su derecha.
         # Columnas angostas y separación pequeña: reps, X y factor quedan juntos.
         col_reps, col_x, col_factor, _ = st.columns(
-            [0.7, 0.5, 1.5, 2.3], gap="small", vertical_alignment="center"
+            [1.4, 0.5, 1.5, 1.6], gap="small", vertical_alignment="center"
         )
         with col_reps:
-            st.markdown(f"## {repetitions}")
+            # La palabra "reps" va a la derecha del número.
+            st.markdown(f"## {repetitions} reps")
         with col_x:
             st.markdown("## X")
         with col_factor:
@@ -104,7 +105,8 @@ def show_turn(turn):
                 help="Multiplica las repeticiones del turno para obtener el total a ejecutar.",
             )
         total = total_repetitions(repetitions, int(factor))
-        st.metric("Total a ejecutar", total)
+        # El total también lleva la palabra "reps" a la derecha del número.
+        st.metric("Total a ejecutar", f"{total} reps")
         st.caption(f"{repetitions} repeticiones × factor {int(factor)} = {total}")
 
 
