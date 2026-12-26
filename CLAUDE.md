@@ -1,0 +1,1 @@
+Favor de utilizar los archivos @AGENTS.md, @INSTRUCTIONS.md, @PROGRESS.md, @PROJECT.md Y @README.md para la construccion de este proyecto.
