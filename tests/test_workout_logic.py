@@ -10,7 +10,14 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from workout_logic import TABLE_PATH, WorkoutError, WorkoutSession, can_finish, load_workout_table
+from workout_logic import (
+    TABLE_PATH,
+    WorkoutError,
+    WorkoutSession,
+    can_finish,
+    load_workout_table,
+    total_repetitions,
+)
 
 # Ejercicios esperados en la tabla real, en el mismo orden que el archivo.
 EXPECTED_EXERCISES = [
@@ -78,6 +85,24 @@ def brute_force_can_finish(counts, last_exercise):
             if brute_force_can_finish(smaller, name):
                 return True
     return False
+
+
+class TotalRepetitionsTests(unittest.TestCase):
+    """Pruebas del cálculo del total: repeticiones x factor."""
+
+    def test_example_from_request(self):
+        # Ejemplo pedido: factor 2 y 4 repeticiones dan 8.
+        self.assertEqual(total_repetitions(4, 2), 8)
+
+    def test_factor_one_keeps_repetitions(self):
+        # Con factor 1 el total es igual a las repeticiones.
+        self.assertEqual(total_repetitions(7, 1), 7)
+
+    def test_invalid_factor_raises_error(self):
+        # Factor 0, negativo, decimal, texto o booleano deben rechazarse.
+        for bad in [0, -1, 2.5, "2", True]:
+            with self.assertRaises(WorkoutError, msg=repr(bad)):
+                total_repetitions(4, bad)
 
 
 class CanFinishTests(unittest.TestCase):

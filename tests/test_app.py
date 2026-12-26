@@ -39,6 +39,17 @@ def click(at, key):
     return at
 
 
+def current_reps(at):
+    """Devuelve el número de repeticiones del turno (la celda grande, por ejemplo "## 4")."""
+    values = [m.value for m in at.markdown if m.value.startswith("## ") and m.value[3:].isdigit()]
+    return int(values[0][3:])
+
+
+def counter_text(at):
+    """Devuelve el texto del contador "X de Y", sin depender de su posición."""
+    return next(c.value for c in at.caption if " de " in c.value)
+
+
 class AppStartTests(unittest.TestCase):
     """Pruebas de la pantalla al abrir la app."""
 
@@ -58,24 +69,23 @@ class AppStartTests(unittest.TestCase):
     def test_initial_caption_shows_70_combinations(self):
         # Antes de sortear, el contador debe mostrar las 70 combinaciones de la tabla.
         at = start_app()
-        self.assertIn("70 de 70", at.caption[0].value)
+        self.assertIn("70 de 70", counter_text(at))
 
 
 class TurnTests(unittest.TestCase):
     """Pruebas de los turnos al pulsar Next."""
 
     def test_next_shows_exercise_and_repetitions(self):
-        # El título debe mostrar un ejercicio de la tabla y un número de repeticiones.
+        # La tarjeta debe mostrar un ejercicio de la tabla y un número de repeticiones de 1 a 10.
         at = click(start_app(), "btn_next")
-        title = at.header[0].value
-        exercise, _, reps = title.rpartition(" ")
-        self.assertIn(exercise, EXERCISES_TITLES)
-        self.assertTrue(1 <= int(reps) <= 10)
+        self.assertIn(at.header[0].value, EXERCISES_TITLES)
+        self.assertTrue(1 <= current_reps(at) <= 10)
+        self.assertIn("## X", [m.value for m in at.markdown])
 
     def test_next_reduces_remaining_count(self):
         # Cada Next debe gastar una combinación del contador.
         at = click(start_app(), "btn_next")
-        self.assertIn("69 de 70", at.caption[0].value)
+        self.assertIn("69 de 70", counter_text(at))
 
     def test_full_session_finishes_on_last_turn_and_disables_buttons(self):
         # El turno 70 es el último: la sesión termina ahí mismo, sin un clic extra.
@@ -83,11 +93,52 @@ class TurnTests(unittest.TestCase):
         for _ in range(70):
             click(at, "btn_next")
         self.assertIn("completada", at.success[0].value)
-        self.assertIn("0 de 70", at.caption[0].value)
+        self.assertIn("0 de 70", counter_text(at))
         self.assertEqual(len(at.header), 1)
         self.assertTrue(at.button(key="btn_next").disabled)
         self.assertTrue(at.button(key="btn_cancel").disabled)
         self.assertIsNotNone(at.button(key="btn_reset"))
+
+
+class FactorTests(unittest.TestCase):
+    """Pruebas del spinner de factor y del total a ejecutar."""
+
+    def test_factor_spinner_is_hidden_before_first_next(self):
+        # Al abrir la app no se muestra el spinner; aparece solo después del primer Next.
+        at = start_app()
+        self.assertEqual(len(at.number_input), 0)
+        click(at, "btn_next")
+        self.assertEqual(len(at.number_input), 1)
+
+    def test_default_factor_is_one_and_total_equals_repetitions(self):
+        # Con factor 1 (valor inicial), el total es igual a las repeticiones.
+        at = click(start_app(), "btn_next")
+        self.assertEqual(at.number_input(key="factor").value, 1)
+        reps = current_reps(at)
+        self.assertEqual(at.metric[0].value, str(reps))
+
+    def test_total_is_repetitions_times_factor(self):
+        # Ejemplo pedido: factor 2 con 4 repeticiones da un total de 8.
+        at = click(start_app(), "btn_next")
+        at.number_input(key="factor").set_value(2).run()
+        reps = current_reps(at)
+        self.assertEqual(at.metric[0].value, str(reps * 2))
+        self.assertEqual(at.caption[0].value, f"{reps} repeticiones × factor 2 = {reps * 2}")
+
+    def test_factor_is_kept_on_next_turn(self):
+        # El factor elegido no se borra al pedir el siguiente turno.
+        at = click(start_app(), "btn_next")
+        at.number_input(key="factor").set_value(3).run()
+        click(at, "btn_next")
+        self.assertEqual(at.number_input(key="factor").value, 3)
+        reps = current_reps(at)
+        self.assertEqual(at.metric[0].value, str(reps * 3))
+
+    def test_factor_limits_are_enforced(self):
+        # El spinner tiene límites: el valor no puede salir de 1 a 10.
+        at = click(start_app(), "btn_next")
+        self.assertEqual(at.number_input(key="factor").min, 1)
+        self.assertEqual(at.number_input(key="factor").max, 10)
 
 
 class CancelAndResetTests(unittest.TestCase):
@@ -106,7 +157,7 @@ class CancelAndResetTests(unittest.TestCase):
         at = click(start_app(), "btn_next")
         click(at, "btn_cancel")
         click(at, "btn_reset")
-        self.assertIn("70 de 70", at.caption[0].value)
+        self.assertIn("70 de 70", counter_text(at))
         self.assertFalse(at.button(key="btn_next").disabled)
         self.assertFalse(at.button(key="btn_cancel").disabled)
 
@@ -116,9 +167,9 @@ class CancelAndResetTests(unittest.TestCase):
         for _ in range(70):
             click(at, "btn_next")
         click(at, "btn_reset")
-        self.assertIn("70 de 70", at.caption[0].value)
+        self.assertIn("70 de 70", counter_text(at))
         click(at, "btn_next")
-        self.assertIn("69 de 70", at.caption[0].value)
+        self.assertIn("69 de 70", counter_text(at))
 
 
 if __name__ == "__main__":

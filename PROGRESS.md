@@ -153,4 +153,59 @@
 - Aviso no crítico: Streamlit muestra "missing ScriptRunContext" en la consola durante las pruebas. Es ruido del modo sin navegador y no afecta el resultado.
 
 **Pendientes:**
-1. Commit de la Tarea 2 y de la regla de ejercicios seguidos. No se ha hecho; requiere tu autorización. Archivos: `app.py`, `tests/test_app.py`, `workout_logic.py`, `tests/test_workout_logic.py`, `requirements.txt`, `README.md`, `PROGRESS.md`.
+1. Commit de la Tarea 2 y de la regla de ejercicios seguidos: ya está en el historial como `a86d40b` (commit del usuario).
+
+--------------------------------------------------
+
+## Tarea 3: Factor multiplicador y total a ejecutar
+
+**Tarea y estado:** Completada. 33 pruebas automáticas en verde. El usuario revisó el resultado visual y lo aprobó. Se pidió después de cerrar la Tarea 2.
+
+**Plan de trabajo:**
+- Objetivo: añadir un spinner de factor y mostrar el total a ejecutar = repeticiones × factor (ejemplo: factor 2 y 4 repeticiones = 8).
+- Funciones:
+  - `total_repetitions(repetitions, factor)` en `workout_logic.py`: calcula el total y rechaza factores que no sean enteros de al menos 1.
+  - Spinner "Factor" en `app.py`: enteros de 1 a 10, valor inicial 1.
+  - Tarjeta del turno con el ejercicio, el total (métrica) y el detalle "4 repeticiones × factor 2 = 8".
+- Archivos: `workout_logic.py`, `app.py`, `tests/test_workout_logic.py`, `tests/test_app.py`, `README.md`.
+- Criterios de éxito: el total es repeticiones × factor; el factor se conserva al pedir el siguiente turno; el spinner no acepta valores fuera de 1 a 10.
+
+**Decisiones de diseño (mías, para revisar):**
+- Rango del factor 1 a 10: el pedido no indicaba límite. Se puede cambiar con `FACTOR_MAX` en `app.py`.
+- Un solo factor para toda la sesión: se aplica al turno que se muestra. Cambiarlo no altera el sorteo ni el historial.
+- Diseño elegante con componentes nativos de Streamlit (tarjeta con borde y métrica), sin CSS a medida. No pude ver el resultado visual; no tengo acceso a un navegador desde aquí.
+
+**Cambios realizados:**
+- `workout_logic.py`: función `total_repetitions`.
+- `app.py`: spinner "Factor", tarjeta del turno con el total y detalle. Constantes `FACTOR_MIN`, `FACTOR_MAX`, `FACTOR_DEFAULT`.
+- Ajuste pedido: el spinner va debajo de la tarjeta del ejercicio. Orden verificado en la página: tarjeta, spinner "Factor", contador y botones.
+- Ajuste pedido: fila más compacta (columnas 0.7 / 0.5 / 1.5 / 2.3 con separación pequeña), campo Factor a aproximadamente la mitad del ancho anterior (antes 3 de 5 partes, ahora 1.5 de 5) y letra más grande en el campo (1.6 rem, clase `st-key-factor`). Las medidas son estimadas por las proporciones de columna, no medidas en pantalla.
+- Ajuste pedido: fila dentro de la tarjeta con las repeticiones, una "X" a su derecha y el campo Factor a la derecha de la X. Esto reemplaza el ajuste anterior (spinner debajo de la tarjeta). El nombre del ejercicio queda como encabezado y el número de repeticiones pasa a su propia celda, por lo que el título ya no muestra "Vertical Push 8" como en el diseño.
+- Ajuste pedido: el spinner no aparece al abrir la app; se muestra solo después del primer Next (condición: la sesión ya tiene turnos). Consecuencia: al reiniciar, el spinner se oculta y el factor vuelve a 1, porque Streamlit no conserva el valor de un widget que no se dibuja.
+- `tests/test_workout_logic.py`: 3 pruebas nuevas del cálculo (ejemplo 4 × 2 = 8, factor 1, factores inválidos).
+- `tests/test_app.py`: 4 pruebas nuevas (valor inicial, total = reps × factor, el factor se conserva, límites del spinner).
+- Corrección en pruebas: el contador de combinaciones ahora se busca por texto (`counter_text`), porque la tarjeta añadió otro `caption`.
+- `README.md`: descripción del spinner y del total.
+
+**Plan de pruebas (manual):**
+1. Ejecutar `.venv/bin/python -m unittest discover -s tests -t .`.
+   Resultado esperado: `Ran 32 tests` y `OK`.
+2. Ejecutar `.venv/bin/streamlit run app.py` y abrir la dirección que muestra.
+   Resultado esperado: aparece el spinner "Factor" con valor 1.
+3. Pulsar **Next**.
+   Resultado esperado: aparece la tarjeta con el ejercicio (por ejemplo "Hinge 4"), la métrica "Total a ejecutar" igual a 4 y el detalle "4 repeticiones × factor 1 = 4".
+4. Subir el factor a 2 con las flechas del spinner.
+   Resultado esperado: la métrica pasa a 8 y el detalle a "4 repeticiones × factor 2 = 8".
+5. Pulsar **Next** de nuevo.
+   Resultado esperado: el factor sigue en 2 y el total se calcula con las nuevas repeticiones.
+6. Intentar bajar el factor de 1 o subirlo de 10.
+   Resultado esperado: el spinner no acepta valores fuera de 1 a 10.
+7. Revisar visualmente la tarjeta y el spinner en el navegador, en computadora y en una ventana estrecha.
+   Resultado esperado: la tarjeta y el total se ven ordenados y los controles no se cortan.
+
+**Resultados de pruebas:**
+- Ejecutadas: `unittest discover` con 33 pruebas. Resultado: `OK`.
+- Ejecutado: `streamlit run app.py --server.headless true` en el puerto 8766. Respuesta HTTP 200; servidor detenido.
+- No ejecutado: pasos 2 a 7 en un navegador. Pendiente de verificación visual.
+
+**Pendientes:** ninguno. El rango 1 a 10 del factor se mantuvo sin cambios tras la revisión del usuario.

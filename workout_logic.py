@@ -86,6 +86,14 @@ def can_finish(counts, last_exercise):
     return True
 
 
+def total_repetitions(repetitions, factor):
+    """Calcula el total a ejecutar: repeticiones multiplicadas por el factor (4 x 2 = 8)."""
+    # El factor debe ser un entero de al menos 1; un valor 0 o negativo no tiene sentido aquí.
+    if isinstance(factor, bool) or not isinstance(factor, int) or factor < 1:
+        raise WorkoutError("El factor debe ser un número entero de al menos 1.")
+    return repetitions * factor
+
+
 class WorkoutSession:
     """Una sesión de sorteo que no repite la misma pareja ejercicio + repeticiones."""
 

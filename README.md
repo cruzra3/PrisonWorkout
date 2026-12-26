@@ -17,7 +17,7 @@ Requisitos: Python 3 (probado con Python 3.14.5) y la tabla `PrisonWorkouts.xlsx
 3. Ejecutar la app: `.venv/bin/streamlit run app.py`
 4. Probar la lógica y la interfaz: `.venv/bin/python -m unittest discover -s tests -t .`
 
-La app muestra un ejercicio y sus repeticiones. Pulsa **Next** para el siguiente turno y **Cancel** para terminar. Al terminar o cancelar aparece **Reiniciar**.
+La app muestra un ejercicio y sus repeticiones. El spinner **Factor** (de 1 a 10) multiplica las repeticiones para dar el **total a ejecutar**; por ejemplo, 4 repeticiones con factor 2 dan 8. Pulsa **Next** para el siguiente turno y **Cancel** para terminar. Al terminar o cancelar aparece **Reiniciar**.
 
 Reglas del sorteo:
 - Hay 70 turnos: 7 ejercicios × repeticiones de 1 a 10. Cada pareja (ejercicio + repeticiones) sale una sola vez en la sesión.

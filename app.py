@@ -1,7 +1,8 @@
 """Interfaz Streamlit del sorteo de ejercicios.
 
-Muestra el ejercicio y las repeticiones del turno actual, con los botones
-Next (siguiente turno) y Cancel (terminar la sesión). Al terminar o cancelar,
+Muestra el ejercicio y las repeticiones del turno actual, un factor ajustable
+y el total a ejecutar (repeticiones x factor). Los botones Next (siguiente turno)
+y Cancel (terminar la sesión) controlan el sorteo. Al terminar o cancelar,
 aparece el botón Reiniciar.
 
 Ejecutar con: streamlit run app.py
@@ -9,7 +10,22 @@ Ejecutar con: streamlit run app.py
 
 import streamlit as st
 
-from workout_logic import WorkoutError, WorkoutSession, load_workout_table
+from workout_logic import WorkoutError, WorkoutSession, load_workout_table, total_repetitions
+
+# Límites del factor que el usuario puede elegir con el spinner.
+FACTOR_MIN = 1
+FACTOR_MAX = 10
+FACTOR_DEFAULT = 1
+
+# Estilo fijo del campo Factor: letra más grande. La clase st-key-factor la genera Streamlit a partir de la clave "factor".
+FACTOR_CSS = """
+<style>
+.st-key-factor input {
+    font-size: 1.6rem;
+    font-weight: 600;
+}
+</style>
+"""
 
 # Estados posibles de la sesión que se guardan en st.session_state.
 STATUS_READY = "listo"
@@ -63,10 +79,33 @@ def handle_reset():
 
 
 def show_turn(turn):
-    """Muestra el ejercicio y las repeticiones del turno actual."""
+    """Muestra el ejercicio, la fila "repeticiones X factor" y el total del turno actual."""
     exercise, repetitions = turn
-    # Usamos el mismo formato del diseño: "Vertical Push 8".
-    st.header(f"{exercise.title()} {repetitions}")
+    # Tarjeta con borde: agrupa el ejercicio, la fila de repeticiones y el total.
+    with st.container(border=True):
+        st.header(exercise.title())
+        # Fila: repeticiones, la X y el campo Factor a su derecha.
+        # Columnas angostas y separación pequeña: reps, X y factor quedan juntos.
+        col_reps, col_x, col_factor, _ = st.columns(
+            [0.7, 0.5, 1.5, 2.3], gap="small", vertical_alignment="center"
+        )
+        with col_reps:
+            st.markdown(f"## {repetitions}")
+        with col_x:
+            st.markdown("## X")
+        with col_factor:
+            factor = st.number_input(
+                "Factor",
+                min_value=FACTOR_MIN,
+                max_value=FACTOR_MAX,
+                value=FACTOR_DEFAULT,
+                step=1,
+                key="factor",
+                help="Multiplica las repeticiones del turno para obtener el total a ejecutar.",
+            )
+        total = total_repetitions(repetitions, int(factor))
+        st.metric("Total a ejecutar", total)
+        st.caption(f"{repetitions} repeticiones × factor {int(factor)} = {total}")
 
 
 def show_status_message(status, session):
@@ -90,10 +129,14 @@ def main():
         st.error(st.session_state.error)
         return
 
+    # Estilo fijo de la app (no contiene datos del usuario).
+    st.markdown(FACTOR_CSS, unsafe_allow_html=True)
+
     session = st.session_state.session
     status = st.session_state.status
     current = st.session_state.current
 
+    # La tarjeta y el campo Factor aparecen solo cuando ya hay un turno sorteado (después del primer Next).
     if current is not None:
         show_turn(current)
     show_status_message(status, session)
