@@ -91,5 +91,66 @@
 - Paso 4 del plan manual ejecutado: la salida fue `7 70`, como se esperaba.
 - Paso 2 verificado con `pip install -r requirements.txt` sin errores; después, las 11 pruebas siguen en `OK`.
 
+**Pendientes:** ninguno de la Tarea 1.
+
+--------------------------------------------------
+
+## Tarea 2: Interfaz Streamlit
+
+**Tarea y estado:** Completada. Pruebas automáticas en verde (25) y pruebas manuales confirmadas por el usuario. Pendiente solo el commit.
+
+**Plan de trabajo:**
+- Objetivo: mostrar el sorteo en una app Streamlit siguiendo `PrisonWorkoutUI.png`.
+- Funciones:
+  - Muestra el ejercicio y las repeticiones con el formato del diseño, por ejemplo "Vertical Push 8".
+  - Botón **Next**: avanza un turno.
+  - Botón **Cancel**: termina la sesión y muestra un aviso.
+  - Botón **Reiniciar**: aparece al terminar o cancelar; vuelve a poner las 70 combinaciones.
+  - Contador: combinaciones restantes de un total calculado desde la sesión.
+- Archivos: `app.py`, `tests/test_app.py`, `requirements.txt` (añade `streamlit==1.69.0`), `README.md` (instalación y ejecución).
+- Criterios de éxito:
+  - `streamlit run app.py` arranca y responde con HTTP 200.
+  - Next muestra un ejercicio de la tabla con repeticiones de 1 a 10.
+  - Al salir el turno 70, la sesión termina en ese mismo clic y los botones quedan desactivados.
+  - Cancel y Reiniciar funcionan y restauran las 70 combinaciones.
+
+**Cambios realizados:**
+- Creado `app.py`: solo interfaz; usa `workout_logic.py` para el sorteo y guarda la sesión en `st.session_state` (memoria).
+- Creado `tests/test_app.py`: 9 pruebas con `streamlit.testing.v1.AppTest`, sin navegador.
+- `requirements.txt`: añadido `streamlit==1.69.0`.
+- `README.md`: sustituida la frase que decía que no había dependencias; añadidos pasos de instalación y ejecución.
+- Decisión de diseño: la sesión termina al salir el último turno (70.º), sin necesidad de un clic extra. Corrección durante las pruebas: la primera versión terminaba en el clic 71, y dos pruebas lo detectaron.
+- Decisión de diseño: el título usa `ejercicio.title()`, por ejemplo "Horizontal Pull", para coincidir con el diseño.
+
+**Cambio solicitado por el usuario (después de revisar la Tarea 2):** el mismo ejercicio no puede salir en turnos seguidos. Ejemplo: después de Abs 1, el siguiente turno nunca es Abs.
+- Cambio en `workout_logic.py`:
+  - Nuevo `can_finish(counts, last_exercise)`: dice si quedan turnos posibles sin repetir ejercicio seguido. Se usa para no elegir un ejercicio que deje la sesión atascada al final (por ejemplo, quedarse solo con Abs).
+  - `next_turn` ahora descarta el ejercicio anterior y solo elige entre opciones que permiten terminar.
+  - `WorkoutSession` rechaza al iniciar una tabla que no permita sortear sin repetir seguido.
+- Verificación: `can_finish` se compara contra fuerza bruta en todos los casos pequeños, y se prueban 30 sesiones completas con la tabla real y tablas pequeñas al azar. Ninguna repite un ejercicio seguido ni se atasca.
+- Tests: 25 en total (antes 20). Las pruebas de datos pequeños se ajustaron porque algunas combinaciones eran imposibles sin repetir seguido (por ejemplo, Hinge con 5 repeticiones en 7 turnos).
+
+**Plan de pruebas (manual):**
+1. En la carpeta `PrisonWorkoutApp`, ejecutar `.venv/bin/python -m pip install -r requirements.txt`.
+   Resultado esperado: sin errores.
+2. Ejecutar `.venv/bin/python -m unittest discover -s tests -t .`.
+   Resultado esperado: `Ran 25 tests` y `OK`.
+3. Ejecutar `.venv/bin/streamlit run app.py` y abrir la dirección que muestra (normalmente http://localhost:8501).
+   Resultado esperado: aparece el título "Prison Workout" y el mensaje "Pulsa Next para recibir tu primer ejercicio.".
+4. Pulsar **Next**.
+   Resultado esperado: aparece un ejercicio con repeticiones, por ejemplo "Hinge 4", y el contador baja a 69 de 70.
+5. Pulsar **Cancel**.
+   Resultado esperado: aparece "Sesión cancelada" y el botón **Reiniciar**.
+6. Pulsar **Reiniciar**, luego **Next** 70 veces.
+   Resultado esperado: en el turno 70 aparece "¡Sesión completada!", el contador marca "0 de 70" y Next y Cancel quedan desactivados.
+7. Revisar el diseño en un teléfono o con la ventana estrecha.
+   Resultado esperado: los botones Next y Cancel se ven uno debajo del otro o lado a lado, sin cortarse.
+
+**Resultados de pruebas:**
+- Ejecutadas: `unittest discover` con 25 pruebas (11 de la Tarea 1, 9 de la interfaz y 5 de la regla de ejercicios seguidos). Resultado: `OK`.
+- Ejecutado: `streamlit run app.py --server.headless true` en el puerto 8765. Respuesta HTTP 200. Servidor detenido después de la prueba.
+- Pasos 3 a 7 en el navegador: el usuario los probó y confirmó que se ven bien. Incluye el paso 7 (vista en móvil o ventana estrecha) solo si lo revisó; el registro no distingue cada paso.
+- Aviso no crítico: Streamlit muestra "missing ScriptRunContext" en la consola durante las pruebas. Es ruido del modo sin navegador y no afecta el resultado.
+
 **Pendientes:**
-1. Tarea 2 (interfaz Streamlit): pendiente de tu aprobación. Aún no está iniciada.
+1. Commit de la Tarea 2 y de la regla de ejercicios seguidos. No se ha hecho; requiere tu autorización. Archivos: `app.py`, `tests/test_app.py`, `workout_logic.py`, `tests/test_workout_logic.py`, `requirements.txt`, `README.md`, `PROGRESS.md`.

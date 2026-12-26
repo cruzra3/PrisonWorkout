@@ -10,7 +10,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from workout_logic import TABLE_PATH, WorkoutError, WorkoutSession, load_workout_table
+from workout_logic import TABLE_PATH, WorkoutError, WorkoutSession, can_finish, load_workout_table
 
 # Ejercicios esperados en la tabla real, en el mismo orden que el archivo.
 EXPECTED_EXERCISES = [
@@ -67,12 +67,56 @@ class LoadWorkoutTableTests(unittest.TestCase):
                 load_workout_table(path)
 
 
+def brute_force_can_finish(counts, last_exercise):
+    """Versión lenta y segura: prueba todas las secuencias posibles para comparar."""
+    if sum(counts.values()) == 0:
+        return True
+    for name, count in counts.items():
+        if count > 0 and name != last_exercise:
+            smaller = dict(counts)
+            smaller[name] -= 1
+            if brute_force_can_finish(smaller, name):
+                return True
+    return False
+
+
+class CanFinishTests(unittest.TestCase):
+    """Pruebas de la regla que evita atascarse sin poder terminar la sesión."""
+
+    def test_formula_matches_brute_force_on_small_cases(self):
+        # Comparamos la fórmula con la fuerza bruta en todos los casos pequeños.
+        names = ["A", "B", "C"]
+        for a in range(4):
+            for b in range(4):
+                for c in range(4):
+                    counts = {"A": a, "B": b, "C": c}
+                    for last in [None, "A", "B", "C"]:
+                        expected = brute_force_can_finish(counts, last)
+                        self.assertEqual(can_finish(counts, last), expected,
+                                         f"counts={counts} last={last}")
+
+    def test_random_sessions_on_small_tables_never_get_stuck(self):
+        # Tablas pequeñas al azar: si la regla dice que se puede, la sesión llega al final.
+        rng = random.Random(42)
+        for _ in range(200):
+            table = {f"E{i}": list(range(1, rng.randint(1, 4) + 1)) for i in range(rng.randint(1, 3))}
+            if not can_finish({k: len(v) for k, v in table.items()}, None):
+                continue
+            session = WorkoutSession(table, rng=random.Random(rng.random()))
+            names = []
+            while (turn := session.next_turn()) is not None:
+                names.append(turn[0])
+            self.assertEqual(len(names), sum(len(v) for v in table.values()))
+            for previous, current in zip(names, names[1:]):
+                self.assertNotEqual(previous, current)
+
+
 class WorkoutSessionTests(unittest.TestCase):
     """Pruebas del sorteo y de la memoria de la sesión."""
 
     def setUp(self):
-        # Usamos una tabla pequeña y una semilla fija para que las pruebas sean repetibles.
-        self.small_table = {"Hinge": [1, 2, 3, 4, 5], "Squat": [1, 2]}
+        # Usamos una tabla pequeña y factible (ningún ejercicio ocupa más de la mitad).
+        self.small_table = {"Hinge": [1, 2, 3, 4], "Squat": [1, 2, 3, 4]}
 
     def test_full_real_session_covers_all_70_combinations_once(self):
         # Una sesión completa debe dar 70 turnos sin repetir ninguna pareja.
@@ -89,17 +133,12 @@ class WorkoutSessionTests(unittest.TestCase):
         self.assertTrue(session.is_finished)
 
     def test_used_repetition_never_comes_back_for_same_exercise(self):
-        # Ejemplo del enunciado: si sale Hinge con 4, Hinge nunca vuelve a salir con 4.
+        # Ejemplo del enunciado: Hinge con 4 solo puede salir una vez en toda la sesión.
         session = WorkoutSession(self.small_table, rng=random.Random(7))
+        turns = []
         while (turn := session.next_turn()) is not None:
-            exercise, reps = turn
-            if exercise == "Hinge" and reps == 4:
-                break
-        self.assertIsNotNone(turn)
-        later = []
-        while (turn := session.next_turn()) is not None:
-            later.append(turn)
-        self.assertNotIn(("Hinge", 4), later)
+            turns.append(turn)
+        self.assertEqual(turns.count(("Hinge", 4)), 1)
 
     def test_same_exercise_can_repeat_with_different_repetitions(self):
         # Un ejercicio puede salir varias veces, siempre con repeticiones distintas.
@@ -108,8 +147,35 @@ class WorkoutSessionTests(unittest.TestCase):
         while (turn := session.next_turn()) is not None:
             turns.append(turn)
         hinge_reps = [reps for name, reps in turns if name == "Hinge"]
-        self.assertEqual(len(hinge_reps), 5)
-        self.assertEqual(len(set(hinge_reps)), 5)
+        self.assertEqual(len(hinge_reps), 4)
+        self.assertEqual(len(set(hinge_reps)), 4)
+
+    def test_same_exercise_never_appears_on_consecutive_turns(self):
+        # Caso reportado: después de Abs 1, el siguiente turno nunca puede ser Abs.
+        for seed in range(30):
+            session = WorkoutSession(self.small_table, rng=random.Random(seed))
+            names = []
+            while (turn := session.next_turn()) is not None:
+                names.append(turn[0])
+            for previous, current in zip(names, names[1:]):
+                self.assertNotEqual(previous, current, f"seed={seed}")
+
+    def test_real_table_never_repeats_exercise_in_a_row(self):
+        # Con la tabla real, ninguna sesión completa repite un ejercicio seguido ni se atasca.
+        table = load_workout_table(TABLE_PATH)
+        for seed in range(30):
+            session = WorkoutSession(table, rng=random.Random(seed))
+            turns = []
+            while (turn := session.next_turn()) is not None:
+                turns.append(turn)
+            self.assertEqual(len(turns), 70, f"seed={seed}")
+            for previous, current in zip(turns, turns[1:]):
+                self.assertNotEqual(previous[0], current[0], f"seed={seed}")
+
+    def test_table_that_cannot_avoid_consecutive_exercise_is_rejected(self):
+        # Abs con 2 repeticiones no puede sortearse sin repetir Abs seguido: se rechaza al iniciar.
+        with self.assertRaises(WorkoutError):
+            WorkoutSession({"Abs": [1, 2]})
 
     def test_exercise_is_chosen_at_random(self):
         # Con una semilla fija, el primer ejercicio no siempre es el mismo en todas las sesiones.
@@ -132,7 +198,7 @@ class WorkoutSessionTests(unittest.TestCase):
         while session.next_turn() is not None:
             pass
         session.reset()
-        self.assertEqual(session.remaining_count, 7)
+        self.assertEqual(session.remaining_count, 8)
         self.assertEqual(session.history, [])
         self.assertFalse(session.is_finished)
 

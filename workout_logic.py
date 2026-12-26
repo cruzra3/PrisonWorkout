@@ -62,6 +62,30 @@ def load_workout_table(path=TABLE_PATH):
     return table
 
 
+def can_finish(counts, last_exercise):
+    """Dice si quedan turnos posibles sin repetir ejercicios seguidos.
+
+    counts: ejercicio -> cuántas repeticiones libres le quedan.
+    last_exercise: ejercicio del turno anterior (o None si es el primer turno).
+    """
+    total = sum(counts.values())
+    if last_exercise is None:
+        # Sin turno anterior: ningún ejercicio puede ocupar más de la mitad (redondeada arriba).
+        return all(count <= (total + 1) // 2 for count in counts.values())
+    if total == 0:
+        return True
+
+    # Contamos el turno anterior como si fuera un turno más al inicio de la secuencia.
+    length = total + 1
+    for name, count in counts.items():
+        adjusted = count + (1 if name == last_exercise else 0)
+        # El ejercicio anterior puede ocupar la primera posición; los demás no.
+        limit = (length + 1) // 2 if name == last_exercise else length // 2
+        if adjusted > limit:
+            return False
+    return True
+
+
 class WorkoutSession:
     """Una sesión de sorteo que no repite la misma pareja ejercicio + repeticiones."""
 
@@ -70,29 +94,55 @@ class WorkoutSession:
         self._table = {name: list(reps) for name, reps in table.items()}
         # Generador de números aleatorios; se puede pasar uno fijo para las pruebas.
         self._rng = rng or random.Random()
+        # Si la tabla no permite terminar sin repetir ejercicios seguidos, no se puede sortear.
+        if not can_finish(self._counts_from(self._table), None):
+            raise WorkoutError("La tabla no permite sortear sin repetir un ejercicio seguido.")
         self._reset_state()
+
+    @staticmethod
+    def _counts_from(table):
+        """Cuenta cuántas repeticiones libres tiene cada ejercicio."""
+        return {name: len(reps) for name, reps in table.items()}
 
     def _reset_state(self):
         """Regresa la sesión al inicio, con todas las combinaciones disponibles."""
         # Para cada ejercicio, guardamos las repeticiones que aún no han salido.
         self._remaining = {name: set(reps) for name, reps in self._table.items()}
         self._history = []
+        self._last_exercise = None
 
     def next_turn(self):
         """Regresa (ejercicio, repeticiones) para el siguiente turno, o None si se acabó."""
-        # Solo podemos elegir ejercicios que todavía tengan repeticiones libres.
-        available = [name for name, reps in self._remaining.items() if reps]
-        if not available:
-            return None
+        # Solo podemos elegir ejercicios con repeticiones libres, distintos al del turno anterior.
+        # Además, la elección debe dejar una forma válida de terminar la sesión.
+        candidates = [
+            name for name, reps in self._remaining.items()
+            if reps and self._can_choose(name)
+        ]
+        if not candidates:
+            if self.is_finished:
+                return None
+            raise WorkoutError("No se pudo sortear sin repetir un ejercicio seguido.")
 
         # Elegimos el ejercicio al azar y después una repetición libre de ese ejercicio.
-        exercise = self._rng.choice(sorted(available))
+        exercise = self._rng.choice(sorted(candidates))
         repetitions = self._rng.choice(sorted(self._remaining[exercise]))
 
         # Marcamos la combinación como usada para que no vuelva a salir.
         self._remaining[exercise].remove(repetitions)
         self._history.append((exercise, repetitions))
+        self._last_exercise = exercise
         return exercise, repetitions
+
+    def _can_choose(self, name):
+        """True si el ejercicio puede salir ahora sin romper las reglas de la sesión."""
+        # No puede ser el mismo ejercicio del turno anterior.
+        if name == self._last_exercise:
+            return False
+        # Simulamos la elección: una repetición menos de ese ejercicio.
+        counts = self._counts_from(self._remaining)
+        counts[name] -= 1
+        return can_finish(counts, name)
 
     def reset(self):
         """Reinicia la sesión; todas las combinaciones vuelven a estar disponibles."""
