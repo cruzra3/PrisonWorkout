@@ -9,6 +9,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from workout_logic import WorkoutError
+
 # Silenciamos los avisos de Streamlit que aparecen al probar sin navegador.
 logging.getLogger("streamlit").setLevel(logging.ERROR)
 
@@ -49,6 +51,31 @@ def current_reps(at):
 def counter_text(at):
     """Devuelve el texto del contador "X de Y", sin depender de su posición."""
     return next(c.value for c in at.caption if " de " in c.value)
+
+
+class SessionErrorTests(unittest.TestCase):
+    """Pruebas de que un error de la sesión se muestra sin romper la app."""
+
+    def test_turn_error_is_shown_without_crashing(self):
+        # Simulamos una sesión que falla al sortear: la app debe mostrar el mensaje claro.
+        at = start_app()
+
+        class BrokenSession:
+            history = []
+            remaining_count = 5
+            is_finished = False
+
+            def next_turn(self):
+                raise WorkoutError("Fallo de prueba controlado.")
+
+            def reset(self):
+                pass
+
+        at.session_state["session"] = BrokenSession()
+        click(at, "btn_next")
+        self.assertEqual(len(at.exception), 0)
+        self.assertIn("Fallo de prueba controlado.", at.error[0].value)
+        self.assertFalse(at.button(key="btn_next").disabled)
 
 
 class AppStartTests(unittest.TestCase):

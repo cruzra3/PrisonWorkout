@@ -66,6 +66,28 @@ class LoadWorkoutTableTests(unittest.TestCase):
             with self.assertRaises(WorkoutError):
                 load_workout_table(path)
 
+    def test_duplicate_repetitions_in_a_row_count_once(self):
+        # Si una fila trae el mismo número dos veces, solo cuenta una vez.
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_xlsx(directory, [["Abs", 1, 1, 2]])
+            self.assertEqual(load_workout_table(path), {"Abs": [1, 2]})
+
+    def test_session_ignores_duplicate_repetitions(self):
+        # La sesión no se confunde con duplicados: 3 combinaciones únicas, 3 turnos.
+        session = WorkoutSession({"A": [1, 1, 2], "B": [1, 2, 3]}, rng=random.Random(0))
+        turns = []
+        while (turn := session.next_turn()) is not None:
+            turns.append(turn)
+        self.assertEqual(len(turns), 5)
+        self.assertEqual(session.remaining_count, 0)
+
+    def test_single_exercise_with_duplicates_gives_one_turn(self):
+        # {"Abs": [1, 1]} tiene una sola combinación real: un turno y luego se termina.
+        session = WorkoutSession({"Abs": [1, 1]}, rng=random.Random(0))
+        self.assertEqual(session.next_turn(), ("Abs", 1))
+        self.assertIsNone(session.next_turn())
+        self.assertTrue(session.is_finished)
+
     def test_empty_table_raises_error(self):
         # Una tabla sin filas de ejercicios no sirve para la sesión.
         with tempfile.TemporaryDirectory() as directory:
@@ -110,7 +132,6 @@ class CanFinishTests(unittest.TestCase):
 
     def test_formula_matches_brute_force_on_small_cases(self):
         # Comparamos la fórmula con la fuerza bruta en todos los casos pequeños.
-        names = ["A", "B", "C"]
         for a in range(4):
             for b in range(4):
                 for c in range(4):

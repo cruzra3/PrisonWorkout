@@ -17,7 +17,8 @@ FACTOR_MIN = 1
 FACTOR_MAX = 10
 FACTOR_DEFAULT = 1
 
-# Estilo fijo del campo Factor: letra más grande. La clase st-key-factor la genera Streamlit a partir de la clave "factor".
+# Estilo fijo del campo Factor: letra más grande.
+# Streamlit crea la clase st-key-factor a partir de la clave "factor".
 FACTOR_CSS = """
 <style>
 .st-key-factor input {
@@ -54,7 +55,13 @@ def start_session():
 def handle_next():
     """Avanza un turno. La sesión termina en cuanto sale la última combinación."""
     session = st.session_state.session
-    turn = session.next_turn()
+    try:
+        turn = session.next_turn()
+    except WorkoutError as error:
+        # Mostramos el problema en pantalla en lugar de dejar que la app falle.
+        st.session_state.turn_error = str(error)
+        return
+    st.session_state.turn_error = None
     if turn is None:
         # Caso de respaldo: no debería pasar mientras el botón esté activo.
         st.session_state.status = STATUS_FINISHED
@@ -142,6 +149,8 @@ def main():
     if current is not None:
         show_turn(current)
     show_status_message(status, session)
+    if st.session_state.get("turn_error"):
+        st.error(st.session_state.turn_error)
     # Total = lo que ya salió + lo que queda; así no depende de un número fijo.
     total = session.remaining_count + len(session.history)
     st.caption(f"Combinaciones restantes: {session.remaining_count} de {total}")

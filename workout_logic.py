@@ -53,7 +53,8 @@ def load_workout_table(path=TABLE_PATH):
             repetitions = [_to_repetitions(cell) for cell in row[1:11] if cell is not None]
             if not repetitions:
                 raise WorkoutError(f"El ejercicio '{exercise}' no tiene repeticiones.")
-            table[str(exercise).strip()] = repetitions
+            # Un mismo número repetido en la fila cuenta una sola vez.
+            table[str(exercise).strip()] = sorted(set(repetitions))
     finally:
         workbook.close()
 
@@ -99,7 +100,8 @@ class WorkoutSession:
 
     def __init__(self, table, rng=None):
         # Guardamos una copia de la tabla completa para poder reiniciar.
-        self._table = {name: list(reps) for name, reps in table.items()}
+        # Cada repetición cuenta una sola vez, aunque venga duplicada en la tabla.
+        self._table = {name: sorted(set(reps)) for name, reps in table.items()}
         # Generador de números aleatorios; se puede pasar uno fijo para las pruebas.
         self._rng = rng or random.Random()
         # Si la tabla no permite terminar sin repetir ejercicios seguidos, no se puede sortear.

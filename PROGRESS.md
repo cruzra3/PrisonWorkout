@@ -210,3 +210,21 @@
 - No ejecutado: pasos 2 a 7 en un navegador. Pendiente de verificación visual.
 
 **Pendientes:** ninguno. El rango 1 a 10 del factor se mantuvo sin cambios tras la revisión del usuario.
+
+--------------------------------------------------
+
+## Tarea 4: Correcciones del análisis de código
+
+**Tarea y estado:** Completada en el working tree (37 pruebas en verde). Sin commit: requiere tu autorización.
+
+**Correcciones:**
+- Repeticiones duplicadas en una fila: ahora cuentan una sola vez, al leer la tabla (`load_workout_table`) y al crear la sesión (`WorkoutSession`). Antes, `{"A": [1, 1, 2]}` se rechazaba y en tablas mixtas el contador quedaba mal. Pruebas nuevas en `tests/test_workout_logic.py`.
+- Error del sorteo en la interfaz: `handle_next` captura `WorkoutError` y lo muestra con `st.error`, sin romper la app. Prueba nueva en `tests/test_app.py` que simula el fallo.
+- Variable sin usar eliminada en `tests/test_workout_logic.py`.
+- Dos comentarios demasiado largos en `app.py` acortados.
+
+**Pendiente fuera de este cambio:** `.devcontainer/devcontainer.json` (de otro autor, ya en `origin/main`) arranca Streamlit con `--server.enableXsrfProtection false`. Es aceptable para desarrollo, no para producción.
+
+**Archivos sin seguimiento que no forman parte de esta tarea:** `.claude/` y `PrisonWorkoutTable.png`. No se incluyeron en ningún commit.
+
+**Verificación:** `unittest discover` con 37 pruebas: `OK`. `streamlit run app.py` responde HTTP 200.
