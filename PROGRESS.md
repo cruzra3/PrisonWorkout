@@ -266,7 +266,7 @@
 
 ## Tarea 6: Correcciones de la revisión de código (hallazgos 1 a 3)
 
-**Tarea y estado:** Implementada y verificada con pruebas; pendiente de aprobación del usuario para marcarla completada.
+**Tarea y estado:** Completada (44 pruebas en verde; el usuario probó la app en el navegador y confirmó que funciona).
 
 **Plan de trabajo:**
 - Objetivo: corregir tres hallazgos del subagente `code-reviewer` sobre los commits `cf684be`, `7891061`, `cd4faa0` y `cf95261`.
@@ -292,6 +292,7 @@
 
 **Commit y push:** autorizados por el usuario para esta tarea. Se hacen en el commit que incluye esta entrada, a `origin/main` (`https://github.com/cruzra3/PrisonWorkout.git`). Ver `git log` para el hash.
 
+**Prueba en navegador:** el usuario probó la app con `.venv/bin/streamlit run app.py` y confirmó que funciona. No se verificó por separado el mensaje de repeticiones fuera de 1 a 10, porque no está cubierto por las pruebas de `app.py` y no se probó con una tabla de ejemplo.
+
 **Pendientes:**
-1. Aprobación del usuario para marcar la Tarea 6 como completada.
-2. Verificar en la interfaz el mensaje de error con repeticiones fuera de 1 a 10 (no cubierto por pruebas de `app.py`).
+1. Aclarar el "error de repeticiones" que el usuario pidió corregir antes. No se pudo reproducir con la tabla actual, y el usuario no indicó el mensaje ni la celda.
