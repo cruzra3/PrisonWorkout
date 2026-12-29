@@ -11,6 +11,8 @@ from openpyxl import load_workbook
 
 # Ruta del archivo de la tabla, junto a este programa.
 TABLE_PATH = Path(__file__).resolve().parent / "PrisonWorkouts.xlsx"
+# Rango permitido de repeticiones en la tabla: de 1 a 10.
+REPS_MAX = 10
 
 
 class WorkoutError(Exception):
@@ -24,9 +26,9 @@ def _to_repetitions(value):
         number = float(str(value).strip())
     except ValueError:
         raise WorkoutError(f"Valor de repeticiones no válido: {value!r}")
-    # Solo aceptamos números enteros positivos.
-    if not number.is_integer() or number < 1:
-        raise WorkoutError(f"Las repeticiones deben ser enteros positivos: {value!r}")
+    # Solo aceptamos números enteros entre 1 y REPS_MAX.
+    if not number.is_integer() or not 1 <= number <= REPS_MAX:
+        raise WorkoutError(f"Las repeticiones deben ser enteros de 1 a {REPS_MAX}: {value!r}")
     return int(number)
 
 
@@ -69,6 +71,11 @@ def load_workout_table(path=TABLE_PATH):
                 raise WorkoutError(f"El ejercicio '{name}' no tiene repeticiones.")
             # Un mismo número repetido en la fila cuenta una sola vez.
             table[name] = sorted(set(repetitions))
+    except WorkoutError:
+        raise
+    except Exception:
+        # Un archivo dañado a mitad de lectura: no mostramos el detalle interno de la librería.
+        raise WorkoutError("No se pudo leer la tabla de ejercicios. Revisa el archivo.") from None
     finally:
         workbook.close()
 

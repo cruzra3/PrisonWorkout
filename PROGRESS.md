@@ -259,3 +259,39 @@
 - Progreso perdido al recargar la página: sin cambios. El estado sigue en `st.session_state`.
 
 **Verificación:** `unittest discover` con 42 pruebas: `OK`.
+
+**Corrección de registro (Tarea 6, hallazgo 3):** el commit `cf684be` volvió a crear `.claude/`, esta vez solo con `agents/code-reviewer.md` (instrucciones del subagente revisor, sin secretos). Lo borrado en la Tarea 5 era `.claude/settings.json`; la carpeta `agents/` es nueva y no contradice esa decisión.
+
+--------------------------------------------------
+
+## Tarea 6: Correcciones de la revisión de código (hallazgos 1 a 3)
+
+**Tarea y estado:** Implementada y verificada con pruebas; pendiente de aprobación del usuario para marcarla completada.
+
+**Plan de trabajo:**
+- Objetivo: corregir tres hallazgos del subagente `code-reviewer` sobre los commits `cf684be`, `7891061`, `cd4faa0` y `cf95261`.
+- Hallazgo 1: repeticiones mayores que 10 se aceptaban. Cambio: validar `1 <= n <= REPS_MAX` (10) en `_to_repetitions` (`workout_logic.py`). Prueba nueva en `tests/test_workout_logic.py`.
+- Hallazgo 2: errores de lectura de openpyxl durante `iter_rows` no se convertían en `WorkoutError`. Cambio: capturar esas excepciones dentro de `load_workout_table` y lanzar un error genérico. Prueba nueva con un libro simulado que falla al leer.
+- Hallazgo 3: el registro no documentaba `.claude/agents/code-reviewer.md` (commit `cf684be`) ni que `.claude/` se volvió a crear. Cambio: esta entrada y una nota en la Tarea 5.
+- Archivos: `workout_logic.py`, `tests/test_workout_logic.py`, `PROGRESS.md`.
+- Criterios de éxito: las pruebas nuevas fallan con el código anterior y pasan con el cambio; `unittest discover` pasa completo; la tabla real sigue cargando con 7 ejercicios y 1 a 10 repeticiones.
+
+**Cambios realizados:**
+- `workout_logic.py`: constante `REPS_MAX = 10`. `_to_repetitions` rechaza valores fuera de 1 a 10 (hallazgo 1). `load_workout_table` convierte cualquier error inesperado de lectura en un `WorkoutError` genérico, sin el detalle interno (hallazgo 2).
+- `tests/test_workout_logic.py`: 2 pruebas nuevas: `test_repetition_above_ten_is_rejected` y `test_read_error_while_reading_rows_gives_generic_message` (usa `unittest.mock` para simular un fallo al leer filas).
+- `PROGRESS.md`: esta entrada y la corrección de registro de la Tarea 5 (hallazgo 3).
+- Sin cambios en `app.py`, la tabla ni la configuración.
+
+**Resultados de pruebas:**
+- `.venv/bin/python -m unittest discover -s tests -t .`: `Ran 44 tests`, `OK`.
+- Tabla real: `.venv/bin/python -c "from workout_logic import load_workout_table; t=load_workout_table(); print(len(t), sum(len(v) for v in t.values()))"` → `7 70`.
+- Las 2 pruebas nuevas se ejecutaron contra la versión de `HEAD` (copia en el scratchpad, sin tocar el proyecto): fallan (`FAIL` para repeticiones de 11 y `ERROR` para la lectura fallida), como se esperaba. Con el cambio pasan.
+- No ejecutado: verificación del mensaje en la interfaz al cargar una tabla con 11 repeticiones. Las pruebas de `app.py` no lo cubren.
+
+**Hallazgo 4 (no se cambia):** el commit `7891061` tiene `Co-Authored-By: Claude Haiku 5.5` en su mensaje. Es trazabilidad del historial; no se reescribe el historial publicado. Los commits futuros siguen la atribución indicada por el entorno.
+
+**Commit y push:** autorizados por el usuario para esta tarea. Se hacen en el commit que incluye esta entrada, a `origin/main` (`https://github.com/cruzra3/PrisonWorkout.git`). Ver `git log` para el hash.
+
+**Pendientes:**
+1. Aprobación del usuario para marcar la Tarea 6 como completada.
+2. Verificar en la interfaz el mensaje de error con repeticiones fuera de 1 a 10 (no cubierto por pruebas de `app.py`).

@@ -7,6 +7,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from openpyxl import Workbook
 
@@ -116,6 +117,29 @@ class LoadWorkoutTableTests(unittest.TestCase):
             path = make_xlsx(directory, [])
             with self.assertRaises(WorkoutError):
                 load_workout_table(path)
+
+    def test_repetition_above_ten_is_rejected(self):
+        # Solo se permiten repeticiones de 1 a 10; 11 o más debe dar error claro.
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_xlsx(directory, [["Abs", 1, 11]])
+            with self.assertRaises(WorkoutError) as context:
+                load_workout_table(path)
+            self.assertIn("de 1 a 10", str(context.exception))
+
+    def test_read_error_while_reading_rows_gives_generic_message(self):
+        # Si la lectura falla a mitad del archivo, el usuario ve un mensaje general, sin el detalle interno.
+        broken_sheet = mock.Mock()
+        broken_sheet.iter_rows.side_effect = RuntimeError("detalle interno de la librería")
+        broken_book = mock.Mock()
+        broken_book.worksheets = [broken_sheet]
+        with mock.patch("workout_logic.load_workbook", return_value=broken_book):
+            with tempfile.TemporaryDirectory() as directory:
+                path = make_xlsx(directory, [["Abs", 1]])
+                with self.assertRaises(WorkoutError) as context:
+                    load_workout_table(path)
+        self.assertIn("No se pudo leer", str(context.exception))
+        self.assertNotIn("detalle interno", str(context.exception))
+        broken_book.close.assert_called_once()
 
 
 def brute_force_can_finish(counts, last_exercise):
