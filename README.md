@@ -24,4 +24,11 @@ Reglas del sorteo:
 - El ejercicio se elige al azar, pero nunca es el mismo que el turno anterior. Así cada ejercicio tiene un descanso entre turnos.
 - La sesión termina en el turno 70, o antes si cancelas.
 
+Formato de la tabla `PrisonWorkouts.xlsx` (primera hoja):
+- Columna A: nombre del ejercicio. No puede repetirse, ni siquiera cambiando mayúsculas o minúsculas.
+- Columnas B a K: repeticiones, números enteros de 1 a 10. Las celdas vacías se ignoran.
+- No escribas nada en las columnas L en adelante: si hay datos ahí, la app muestra un error.
+- Si la tabla no permite sortear sin repetir un ejercicio seguido (por ejemplo, un ejercicio con más repeticiones que el resto), la app muestra un error y no inicia la sesión.
+- Si la tabla tiene un error, la app lo muestra en pantalla. Corrige el archivo y recarga la página: la app vuelve a leerlo sin reiniciar el servidor.
+
 Las reglas están en `workout_logic.py`. Las pruebas automáticas cubren la lógica y la interfaz; para comprobarlas, ejecuta el paso 4.

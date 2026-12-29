@@ -37,17 +37,20 @@ STATUS_FINISHED = "terminada"
 
 def start_session():
     """Crea la sesión guardada en memoria la primera vez que se abre la app."""
-    # Solo cargamos la tabla si todavía no existe la sesión en esta pestaña.
-    if "session" in st.session_state:
+    # Solo cargamos la tabla si todavía no hay una sesión válida en esta pestaña.
+    # Si la carga falló antes, se vuelve a intentar: así un arreglo del Excel se ve al recargar.
+    if st.session_state.get("session") is not None:
         return
     try:
         table = load_workout_table()
+        session = WorkoutSession(table)
     except WorkoutError as error:
+        # Tabla ilegible o inviable: guardamos el mensaje para mostrarlo sin fallar.
         st.session_state.error = str(error)
         st.session_state.session = None
         return
     st.session_state.error = None
-    st.session_state.session = WorkoutSession(table)
+    st.session_state.session = session
     st.session_state.current = None
     st.session_state.status = STATUS_READY
 

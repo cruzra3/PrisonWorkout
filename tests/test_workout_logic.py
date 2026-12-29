@@ -72,6 +72,28 @@ class LoadWorkoutTableTests(unittest.TestCase):
             path = make_xlsx(directory, [["Abs", 1, 1, 2]])
             self.assertEqual(load_workout_table(path), {"Abs": [1, 2]})
 
+    def test_blank_cells_are_skipped(self):
+        # Una celda vacía o con solo espacios no es una repetición: se ignora, no da error.
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_xlsx(directory, [["Abs", 1, "   ", 2]])
+            self.assertEqual(load_workout_table(path), {"Abs": [1, 2]})
+
+    def test_duplicate_exercise_name_is_rejected(self):
+        # Dos filas con el mismo ejercicio no deben sobrescribirse en silencio (sin distinguir mayúsculas).
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_xlsx(directory, [["Squat", 1], ["squat", 2]])
+            with self.assertRaises(WorkoutError) as context:
+                load_workout_table(path)
+            self.assertIn("más de una vez", str(context.exception))
+
+    def test_data_beyond_column_k_is_rejected(self):
+        # Una repetición en la columna L no se puede usar: debe avisarse, no ignorarse.
+        with tempfile.TemporaryDirectory() as directory:
+            path = make_xlsx(directory, [["Squat"] + list(range(1, 11)) + [11]])
+            with self.assertRaises(WorkoutError) as context:
+                load_workout_table(path)
+            self.assertIn("columnas B a K", str(context.exception))
+
     def test_session_ignores_duplicate_repetitions(self):
         # La sesión no se confunde con duplicados: 3 combinaciones únicas, 3 turnos.
         session = WorkoutSession({"A": [1, 1, 2], "B": [1, 2, 3]}, rng=random.Random(0))

@@ -215,7 +215,7 @@
 
 ## Tarea 4: Correcciones del análisis de código
 
-**Tarea y estado:** Completada en el working tree (37 pruebas en verde). Sin commit: requiere tu autorización.
+**Tarea y estado:** Completada (37 pruebas en verde). Corrección de registro: este bloque decía "sin commit", pero los cambios están en el commit `cd4faa0` ("Correcciones que Cluade encontro en un analisis del codigo").
 
 **Correcciones:**
 - Repeticiones duplicadas en una fila: ahora cuentan una sola vez, al leer la tabla (`load_workout_table`) y al crear la sesión (`WorkoutSession`). Antes, `{"A": [1, 1, 2]}` se rechazaba y en tablas mixtas el contador quedaba mal. Pruebas nuevas en `tests/test_workout_logic.py`.
@@ -225,6 +225,37 @@
 
 **Pendiente fuera de este cambio:** `.devcontainer/devcontainer.json` (de otro autor, ya en `origin/main`) arranca Streamlit con `--server.enableXsrfProtection false`. Es aceptable para desarrollo, no para producción.
 
-**Archivos sin seguimiento que no forman parte de esta tarea:** `.claude/` y `PrisonWorkoutTable.png`. No se incluyeron en ningún commit.
-
 **Verificación:** `unittest discover` con 37 pruebas: `OK`. `streamlit run app.py` responde HTTP 200.
+
+**Corrección de registro (Tarea 5):** el bloque anterior decía que `.claude/` y `PrisonWorkoutTable.png` no tenían seguimiento. Falso: ambos están en `cd4faa0`. Ver la Tarea 5 sobre `.claude/settings.json`.
+
+--------------------------------------------------
+
+## Tarea 5: Revisión completa y correcciones
+
+**Tarea y estado:** Completada (42 pruebas en verde). Confirmada en commit con autorización del usuario; el mensaje indica la eliminación de la carpeta `.claude/`.
+
+**Plan de trabajo:** revisar código, pruebas, configuración y registro; corregir los problemas reales encontrados y dejar sin cambiar lo que requiere decisión del usuario.
+
+**Correcciones:**
+- Tabla inviable al arrancar: `WorkoutSession` se crea dentro del `try` de `start_session` (`app.py`). Antes lanzaba una excepción en pantalla. Prueba: `test_unfeasible_table_shows_clear_error_at_startup`.
+- Reintento del arranque: si la carga falla, la siguiente ejecución vuelve a intentarla, así un arreglo del Excel se ve al recargar sin reiniciar el servidor. Antes el error quedaba fijado en `session_state`. Prueba: `test_failed_start_is_retried_after_table_is_fixed`.
+- Nombres de ejercicio duplicados (sin distinguir mayúsculas): ahora dan error claro; antes la segunda fila sobrescribía a la primera sin aviso. Prueba: `test_duplicate_exercise_name_is_rejected`.
+- Datos fuera de las columnas B a K: ahora dan error; antes se ignoraban en silencio. Prueba: `test_data_beyond_column_k_is_rejected`.
+- Celdas vacías o con solo espacios: se ignoran; antes provocaban un error de repeticiones no válidas. Prueba: `test_blank_cells_are_skipped`.
+
+- Documentación: `README.md` ahora describe el formato de la tabla (columna A única, B a K, celdas vacías, error en columnas L en adelante) y el comportamiento ante errores.
+
+**Verificado sin cambios:**
+- `can_finish` comparado contra fuerza bruta en 7 464 casos (hasta 4 ejercicios, hasta 5 repeticiones libres): 0 discrepancias.
+- Factor fuera de rango o decimal (0, 11, 2.5): Streamlit lo corrige solo; no hay excepción.
+- Compatibilidad: `streamlit` 1.69 exige Python `>=3.11`, así que la imagen `python:1-3.11` del devcontainer es compatible. Esto corrige una sospecha de la revisión anterior.
+
+**Verificación de las pruebas nuevas:** las cuatro pruebas nuevas fallan con el código original de `HEAD` (copia en scratchpad) y pasan con el cambio.
+
+**Decisiones del usuario (sin cambios de código):**
+- `.claude/settings.json`: borrado confirmado. Aparece como borrado en el working tree; el commit que lo registre sigue pendiente de autorización.
+- `.devcontainer/devcontainer.json`: sin cambios. Mantiene `--server.enableXsrfProtection false` y `--server.enableCORS false`.
+- Progreso perdido al recargar la página: sin cambios. El estado sigue en `st.session_state`.
+
+**Verificación:** `unittest discover` con 42 pruebas: `OK`.

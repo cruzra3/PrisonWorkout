@@ -6,6 +6,7 @@ Se ejecutan con: python3 -m unittest discover -s tests -t .
 import logging
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
@@ -75,6 +76,27 @@ class SessionErrorTests(unittest.TestCase):
         click(at, "btn_next")
         self.assertEqual(len(at.exception), 0)
         self.assertIn("Fallo de prueba controlado.", at.error[0].value)
+        self.assertFalse(at.button(key="btn_next").disabled)
+
+    def test_unfeasible_table_shows_clear_error_at_startup(self):
+        # Tabla donde Abs solo tiene 2 repeticiones: no se puede sortear sin repetir Abs seguido.
+        # La app debe mostrar el mensaje claro, sin excepción ni traceback en pantalla.
+        unfeasible = {"Abs": [1, 2]}
+        with mock.patch("workout_logic.load_workout_table", return_value=unfeasible):
+            at = start_app()
+        self.assertEqual(len(at.exception), 0)
+        self.assertIn("no permite sortear", at.error[0].value)
+        self.assertEqual(len(at.button), 0)
+
+    def test_failed_start_is_retried_after_table_is_fixed(self):
+        # Si la tabla estaba mal, al corregirla y volver a cargar la app debe funcionar sin reiniciar el servidor.
+        with mock.patch("workout_logic.load_workout_table", return_value={"Abs": [1, 2]}):
+            at = start_app()
+        self.assertIn("no permite sortear", at.error[0].value)
+        with mock.patch("workout_logic.load_workout_table", return_value={"Hinge": [1, 2], "Squat": [1, 2]}):
+            at.run()
+        self.assertEqual(len(at.exception), 0)
+        self.assertEqual(len(at.error), 0)
         self.assertFalse(at.button(key="btn_next").disabled)
 
 

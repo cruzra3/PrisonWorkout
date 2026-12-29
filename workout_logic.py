@@ -30,6 +30,11 @@ def _to_repetitions(value):
     return int(number)
 
 
+def _has_value(cell):
+    """True si la celda tiene algo escrito (una celda vacía o solo con espacios no cuenta)."""
+    return cell is not None and str(cell).strip() != ""
+
+
 def load_workout_table(path=TABLE_PATH):
     """Lee la tabla y regresa un diccionario: ejercicio -> lista de repeticiones."""
     # Revisamos que el archivo exista antes de abrirlo.
@@ -42,19 +47,28 @@ def load_workout_table(path=TABLE_PATH):
         raise WorkoutError("No se pudo abrir la tabla de ejercicios.")
 
     table = {}
+    # Nombres ya leídos, sin distinguir mayúsculas: "Squat" y "squat" son el mismo ejercicio.
+    seen_names = set()
     try:
         sheet = workbook.worksheets[0]
         # Cada fila es un ejercicio: la columna A tiene el nombre y B a K las repeticiones.
         for row in sheet.iter_rows(values_only=True):
             exercise = row[0]
-            if exercise is None or str(exercise).strip() == "":
+            if not _has_value(exercise):
                 continue
+            name = str(exercise).strip()
+            if name.casefold() in seen_names:
+                raise WorkoutError(f"El ejercicio '{name}' aparece más de una vez en la tabla.")
+            seen_names.add(name.casefold())
+            # Una celda con datos fuera de B a K no se puede usar; avisamos en vez de ignorarla.
+            if any(_has_value(cell) for cell in row[11:]):
+                raise WorkoutError(f"El ejercicio '{name}' tiene datos fuera de las columnas B a K.")
             # Columnas B a K: cada celda con valor es una repetición disponible.
-            repetitions = [_to_repetitions(cell) for cell in row[1:11] if cell is not None]
+            repetitions = [_to_repetitions(cell) for cell in row[1:11] if _has_value(cell)]
             if not repetitions:
-                raise WorkoutError(f"El ejercicio '{exercise}' no tiene repeticiones.")
+                raise WorkoutError(f"El ejercicio '{name}' no tiene repeticiones.")
             # Un mismo número repetido en la fila cuenta una sola vez.
-            table[str(exercise).strip()] = sorted(set(repetitions))
+            table[name] = sorted(set(repetitions))
     finally:
         workbook.close()
 
